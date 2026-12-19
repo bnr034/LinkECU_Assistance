@@ -44,18 +44,5 @@ class EditLog:
             f.write(json.dumps(entry) + "\n")
 
 
-class PCLinkUIWriter:
-    """Drives PCLink's fuel table on Windows. NOT ENABLED until the phase-1 spike on a real install.
-
-    Unverified (see plan doc, section 7): whether PCLink 7.x exposes table cells through
-    Windows UI Automation, and how to move the selection to an exact cell by keyboard.
-    Known from G4+ tutorials (HP Academy): typing a value + Enter sets the selected cell,
-    Space jumps to the active cell, F4 stores. We deliberately never send F4 while driving.
-    Run tools/pclink_probe.py on the laptop first; its output decides how this class is finished.
-    """
-
-    def __init__(self, *_, **__) -> None:
-        raise NotImplementedError(
-            "PCLinkUIWriter is disabled until tools/pclink_probe.py has been run on the tuning laptop "
-            "and cell navigation + read-back are verified. Use --dry-run (MemoryWriter) meanwhile."
-        )
+# The live PCLink writer lives in pclink_writer.PCLinkTableWriter (whole-table clipboard import/export,
+# verified offline on PCLink 7.8.2, 19 Dec 2026).

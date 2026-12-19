@@ -6,5 +6,7 @@ python-can>=4.0
 pyttsx3>=2.90
 # Pause hotkey / USB button that sends a keystroke. Without it there is no hotkey.
 keyboard>=0.13
-# Reserved for the PCLink UI writer (disabled until the Windows probe is done).
+# tools/pclink_probe.py (UI Automation dump).
 pywinauto>=0.6
+# pywin32: clipboard + window checks for the PCLink writer (Windows)
+pywin32>=306

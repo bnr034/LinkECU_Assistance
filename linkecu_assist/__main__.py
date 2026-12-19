@@ -19,14 +19,15 @@ from .safety import SafetyGovernor
 from .sources import CanSource, CsvReplaySource
 from .table_io import load_table_csv
 from .voice import Voice
-from .writers import EditLog, MemoryWriter, PCLinkUIWriter
+from .writers import EditLog, MemoryWriter
 
 DEFAULT_STREAM = Path(__file__).resolve().parent.parent / "config" / "can_stream_furyx.json"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="linkecu_assist", description="In-drive fuel table tuning assistant (Link G4X).")
-    p.add_argument("--table", required=True, help="base fuel table CSV (blank + RPM axis row, load axis column)")
+    p.add_argument("--table", help="base fuel table CSV (blank + RPM axis row, load axis column); "
+                   "not used with --writer pclink, which reads the table from PCLink")
     p.add_argument("--config", help="tuning/safety config JSON (defaults used if omitted)")
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--replay", metavar="CSV", help="replay a logged CSV (header = Sample field names)")
@@ -35,7 +36,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--bitrate", type=int, default=1_000_000)
     p.add_argument("--realtime", action="store_true", help="pace --replay at recorded speed")
     p.add_argument("--writer", choices=("memory", "pclink"), default="memory",
-                   help="memory = dry run (no ECU writes); pclink = drive PCLink (currently disabled)")
+                   help="memory = dry run (no ECU writes); pclink = edit Fuel Table 1 in PCLink (Windows)")
+    p.add_argument("--calibration", help="PCLink click-position calibration JSON (pclink writer)")
+    p.add_argument("--confirm-live-writes", action="store_true",
+                   help="required with --writer pclink: you accept that the app edits the open PCLink map")
     p.add_argument("--dry-run", action="store_true", help="same as --writer memory")
     p.add_argument("--out", help="output folder (default: sessions/<timestamp>)")
     p.add_argument("--pause-key", default="pause", help="hotkey that toggles pause (default: %(default)s); '' disables")
@@ -44,24 +48,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     a = p.parse_args(argv)
     if a.dry_run and a.writer == "pclink":
         p.error("--dry-run conflicts with --writer pclink")
+    if a.writer == "pclink" and not a.confirm_live_writes:
+        p.error("--writer pclink needs --confirm-live-writes")
+    if a.writer != "pclink" and not a.table:
+        p.error("--table is required unless --writer pclink")
     return a
 
 
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
     cfg = Config.load(a.config) if a.config else Config()
-    table = load_table_csv(a.table)
+    if a.writer == "pclink":
+        from .pclink_writer import Calibration, PCLinkTableWriter, WinClipboard, WinMenu
+        try:
+            cal = Calibration.load(a.calibration) if a.calibration else Calibration()
+            writer = PCLinkTableWriter(WinClipboard(), WinMenu(cal), cal)
+        except Exception as e:  # missing pywin32, PCLink not in front, wrong table, bad calibration
+            print(f"error: PCLink writer not ready: {e}", file=sys.stderr)
+            return 2
+        table = writer.table.copy()   # always start from what PCLink actually holds
+    else:
+        table = load_table_csv(a.table)
+        writer = MemoryWriter(table)
     engine = CorrectionEngine(table, cfg)
     governor = SafetyGovernor(cfg.safety, table)
-
-    if a.writer == "pclink":
-        try:
-            writer = PCLinkUIWriter()
-        except NotImplementedError as e:
-            print(f"error: {e}", file=sys.stderr)
-            return 2
-    else:
-        writer = MemoryWriter(table)
 
     if a.replay:
         source = CsvReplaySource(a.replay, realtime=a.realtime)

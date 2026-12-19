@@ -26,10 +26,17 @@ car adjusting the map.
 ## Status
 
 - Dry run (`--dry-run`, in-memory table) works with CSV replay and with live CAN input.
-- **Live writing to PCLink is disabled.** `--writer pclink` exits with an error until
-  `tools/pclink_probe.py` has been run on the tuning laptop and cell selection plus read-back through
-  PCLink's UI are verified. Until then, use the corrected table CSV produced by a dry run and enter the
-  changes in PCLink yourself.
+- **PCLink writer (`--writer pclink --confirm-live-writes`)**, tested offline only so far. It reads and
+  writes Fuel Table 1 through PCLink's right-click Import/Export > Export/Import to Clipboard (whole
+  table, XML). Each write is: export, check nothing changed outside the app, change one cell, import,
+  export again, check that only that cell changed. Any mismatch freezes the session. It sends no
+  keystrokes to PCLink (so it can never press F2/F3/F4/Ctrl+S) and never presses Alt.
+  - Menu positions come from a calibration (defaults fit the 2714x1560 PCLink window on the tuning PC,
+    Tuning layout). The app refuses to write if PCLink is not in front or the window size differs.
+  - Not yet verified: that an import while ONLINE behaves like a typed live edit (ECU RAM, not stored).
+    Bench-test with the engine off before any drive. Press F4 yourself, only after reviewing.
+- `tools/pclink_probe.py` (UI Automation dump) showed PCLink 7.8.2 is custom-drawn, so cells can't be
+  read through accessibility; the clipboard route above is used instead.
 
 ## Setup
 
