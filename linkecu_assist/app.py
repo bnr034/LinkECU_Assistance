@@ -69,14 +69,20 @@ def run(source: Iterable[Sample | None], engine: CorrectionEngine, governor: Saf
                 if not d.allowed:
                     rejects[d.reason] = rejects.get(d.reason, 0) + 1
                     continue
+                # Log the attempt first, so a write that lands but then fails read-back can still be undone.
+                edit_log.record(p.row, p.col, engine.table.rpm_axis[p.col], engine.table.load_axis[p.row],
+                                p.old, d.value, status="attempt", t=now)
                 try:
                     ok = writer.write_cell(p.row, p.col, d.value)
                     written = writer.read_cell(p.row, p.col) if ok else None
                 except Exception as e:  # any writer fault must stop further writes
                     ok, written = False, None
                     governor.freeze(f"write error: {e}")
-                if not ok or written is None:
+                tol = (governor.resolution or 0.0) / 2 + 1e-6
+                if not ok or written is None or abs(written - d.value) > tol:
                     governor.freeze("write verification failed")
+                    edit_log.record(p.row, p.col, engine.table.rpm_axis[p.col], engine.table.load_axis[p.row],
+                                    p.old, d.value, status="failed", read_back=written, t=now)
                     break
                 if not shares_table:
                     engine.table.values[p.row][p.col] = written
@@ -84,7 +90,7 @@ def run(source: Iterable[Sample | None], engine: CorrectionEngine, governor: Saf
                 engine.reset_neighbours(p.row, p.col)
                 edit_log.record(p.row, p.col, engine.table.rpm_axis[p.col], engine.table.load_axis[p.row],
                                 p.old, written, factor=round(p.factor, 4), samples=round(p.samples, 1),
-                                std=round(p.std, 4), t=now)
+                                std=round(p.std, 4), status="done", t=now)
                 writes += 1
                 voice.say("cell done")
                 break  # one write per iteration

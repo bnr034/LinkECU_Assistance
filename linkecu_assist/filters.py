@@ -22,19 +22,28 @@ class SampleFilter:
         self._blocked_until = float("-inf")
         self.last_reason = ""
 
-    def _rates(self, s: Sample) -> tuple[float, float, float]:
+    def _rates(self, s: Sample) -> tuple[float, float, float] | None:
         while self._hist and s.t - self._hist[0].t > self.window_s:
             self._hist.popleft()
-        if not self._hist or s.t - self._hist[0].t <= 1e-6:
-            return 0.0, 0.0, 0.0
+        # No recent history (gap) or a burst of near-identical timestamps: steadiness is
+        # unknown, so report it as infinitely unsteady (fails closed, starts recovery hold).
+        inf = float("inf")
+        if not self._hist or s.t - self._hist[-1].t <= 1e-3:
+            return inf, inf, inf   # start, data gap, or burst: treat as a transient (recovery hold)
+        if s.t - self._hist[0].t < self.window_s / 2:
+            return None            # too little history to judge yet: reject this sample only
         o = self._hist[0]
         dt = s.t - o.t
         return abs(s.rpm - o.rpm) / dt, abs(s.load - o.load) / dt, abs(s.tps - o.tps) / dt
 
     def accept(self, s: Sample) -> bool:
         c = self.cfg
-        rpm_rate, load_rate, tps_rate = self._rates(s)
+        rates = self._rates(s)
         self._hist.append(s)
+        if rates is None:
+            self.last_reason = "building steady-state history"
+            return False
+        rpm_rate, load_rate, tps_rate = rates
 
         transient = None
         if s.lambda_status != CAN_LAMBDA_OPERATING:

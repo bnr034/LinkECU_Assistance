@@ -123,9 +123,23 @@ def test_lambda_warmup_at_key_on_is_not_a_fault():
     g, _ = gov()
     observe_ok(g, lambda_status=3)                           # heating, never operating yet
     assert g.frozen_reason == ""
-    observe_ok(g, 1.0)                                       # now operating
-    g.observe(replace(steady(2.0, 1)[0], lambda_status=3))   # drop out: fault
+    observe_ok(g, 0.1)                                       # now operating
+    g.observe(replace(steady(0.2, 1)[0], lambda_status=3))   # drop out: fault
     assert g.frozen_reason == "CAN Lambda fault"
+
+
+def test_sample_gap_freezes():
+    g, _ = gov()
+    observe_ok(g)
+    observe_ok(g, 0.7)                                       # 0.62 s with no data > can_timeout_s
+    assert g.frozen_reason == "CAN data gap"
+
+
+def test_knock_counter_going_backwards_freezes():
+    g, _ = gov()
+    observe_ok(g, knock_count=9)
+    observe_ok(g, 0.1, knock_count=2)
+    assert g.frozen_reason.startswith("knock counter went backwards")
 
 
 def test_first_sample_knock_count_is_baseline_not_knock():
@@ -137,7 +151,7 @@ def test_first_sample_knock_count_is_baseline_not_knock():
 def test_rich_at_load_is_not_a_freeze():
     g, _ = gov()
     observe_ok(g, load=130.0, lambda1=0.80, lambda_target=0.82)
-    observe_ok(g, 1.0, load=80.0, lambda1=1.10)             # lean at part load: not this check
+    observe_ok(g, 0.1, load=80.0, lambda1=1.10)             # lean at part load: not this check
     assert g.frozen_reason == ""
 
 

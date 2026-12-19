@@ -12,7 +12,9 @@ from .sample import Sample
 
 _SAMPLE_FIELDS = {f.name: f for f in fields(Sample)}
 _INT_FIELDS = {"lambda_status", "knock_count"}
-_CSV_REQUIRED = ("t", "rpm", "load", "lambda1", "lambda_target", "ect_c")
+from .can_stream import REQUIRED as _STREAM_REQUIRED
+
+_CSV_REQUIRED = ("t",) + _STREAM_REQUIRED
 
 
 class CanSource:
@@ -40,6 +42,7 @@ class CanSource:
         self.bus = can.Bus(interface=interface, channel=channel, bitrate=bitrate, can_filters=filters)
 
     def __iter__(self) -> Iterator[Sample | None]:
+        offset: float | None = None  # hardware timestamp -> monotonic clock
         try:
             deadline = time.monotonic() + self.timeout_s
             while True:
@@ -47,8 +50,16 @@ class CanSource:
                 msg = self.bus.recv(timeout=remaining)
                 now = time.monotonic()
                 if msg is not None and not msg.is_error_frame and not msg.is_remote_frame:
+                    # Use the adapter's receive timestamp so queued frames keep their true spacing
+                    # (delay alignment and steady-state rates depend on it).
+                    if msg.timestamp:
+                        if offset is None:
+                            offset = now - msg.timestamp
+                        t = msg.timestamp + offset
+                    else:
+                        t = now
                     try:
-                        s = self.decoder.feed(msg.arbitration_id, bytes(msg.data), now)
+                        s = self.decoder.feed(msg.arbitration_id, bytes(msg.data), t)
                     except ValueError:
                         s = None  # short frame: layout mismatch; the link check will catch a dead stream
                     if s is not None:

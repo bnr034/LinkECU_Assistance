@@ -107,7 +107,7 @@ def test_reset_discards_gas_still_in_exhaust():
     assert all(e.stats[r][c].w == 0 for r in range(0, 3) for c in range(1, 4))
     feed(e, steady(2.0, 10, rpm=3000, load=60, lambda1=1.05))       # 0.18 s: all origins pre-reset
     assert e.stats[1][2].w == 0
-    feed(e, steady(2.2, 20, rpm=3000, load=60, lambda1=1.05))
+    feed(e, steady(2.2, 40, rpm=3000, load=60, lambda1=1.05))   # past post_write_hold_s (0.5 s)
     assert e.stats[1][2].w > 0
 
 

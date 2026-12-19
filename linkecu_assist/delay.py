@@ -21,11 +21,12 @@ def interp(xs: list[float], ys: list[float], x: float) -> float:
 class DelayAligner:
     """Buffers samples; for each new sample returns the earlier sample whose exhaust gas is now at the sensor."""
 
-    def __init__(self, cfg: DelayConfig, max_buffer_s: float = 3.0) -> None:
+    def __init__(self, cfg: DelayConfig, max_buffer_s: float = 3.0, max_match_err_s: float = 0.05) -> None:
         if len(cfg.rpm_points) != len(cfg.delay_s) or len(cfg.rpm_points) < 2:
             raise ValueError("delay table needs matching rpm_points/delay_s with >=2 points")
         self.cfg = cfg
         self.max_buffer_s = max_buffer_s
+        self.max_match_err_s = max_match_err_s  # no buffered sample this close to now-delay -> no pairing
         self._buf: deque[tuple[Sample, bool]] = deque()
 
     def delay_for(self, rpm: float) -> float:
@@ -45,4 +46,6 @@ class DelayAligner:
         if self._buf[0][0].t > want:
             return None
         best = min(self._buf, key=lambda e: abs(e[0].t - want))
+        if abs(best[0].t - want) > self.max_match_err_s:
+            return None  # data gap around the origin time: cannot tell which cell made this gas
         return best

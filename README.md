@@ -47,8 +47,9 @@ car adjusting the map.
 
 ## Usage
 
-Replay a log (CSV header uses `Sample` field names: `t, rpm, load, lambda1, lambda_target, ect_c` are
-required; `iat_c, tps, cll_trim_pct, accel_enrich, inj_pw_ms, lambda_status, knock_count` optional):
+Replay a log (CSV header uses `Sample` field names; all are required, because a missing safety channel
+would otherwise fall back to a permissive default: `t, rpm, load, lambda1, lambda_target, ect_c, iat_c,
+tps, cll_trim_pct, accel_enrich, inj_pw_ms, lambda_status, knock_count`):
 
     python -m linkecu_assist --table base.csv --config cfg.json --replay log.csv --dry-run
 

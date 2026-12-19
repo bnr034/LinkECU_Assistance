@@ -49,3 +49,11 @@ def test_bad_delay_table():
         DelayAligner(DelayConfig(rpm_points=[1000], delay_s=[0.3]))
     with pytest.raises(ValueError):
         DelayAligner(DelayConfig(rpm_points=[1000, 2000], delay_s=[0.3]))
+
+
+def test_no_pairing_across_a_data_gap():
+    a = DelayAligner(DelayConfig(rpm_points=[0, 10000], delay_s=[0.2, 0.2]))
+    for s in steady(0.0, 10):                                  # 0.00 .. 0.18
+        a.push(s, True)
+    # now = 1.0, want = 0.8; nearest buffered sample is 0.18 -> too far, must not pair
+    assert a.push(steady(1.0, 1)[0], True) is None

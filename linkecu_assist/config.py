@@ -34,6 +34,7 @@ class TuneConfig:
     gain: float = 0.7                    # apply 70% of the measured error per write
     deadband: float = 0.01               # ignore corrections smaller than 1%
     include_cll_trim: bool = True        # fold active closed-loop trim into correction
+    post_write_hold_s: float = 0.5       # ignore data fuelled within this time after a write (write latency)
 
 
 @dataclass
@@ -46,7 +47,7 @@ class SafetyConfig:
     lean_abort_hold_s: float = 0.3       # ...if it persists this long
     max_ect_c: float = 105.0
     max_iat_c: float = 60.0
-    can_timeout_s: float = 0.5
+    can_timeout_s: float = 0.5           # also the max allowed gap between consecutive samples
 
 
 @dataclass

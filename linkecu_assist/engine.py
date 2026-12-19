@@ -117,7 +117,8 @@ class CorrectionEngine:
         """Clear a cell after it was written: old data describes the old value."""
         self.stats[r][c] = CellStats()
         self.max_load[r][c] = 0.0
-        self._valid_after[r][c] = self._last_t
+        # Margin covers PCLink/ECU write latency: gas fuelled just after "now" may still be old fuel.
+        self._valid_after[r][c] = self._last_t + self.cfg.tune.post_write_hold_s
 
     def reset_neighbours(self, r: int, c: int) -> None:
         """A cell change shifts the blended fuel of its neighbours too; their samples are now stale."""

@@ -12,7 +12,10 @@ from pathlib import Path
 
 from .sample import Sample
 
-REQUIRED = ("rpm", "load", "lambda1", "lambda_target", "ect_c")
+# Every channel the filters and safety governor rely on. A missing one would silently fall back to a
+# permissive default (e.g. "sensor OK", "no knock"), so live decoding refuses a layout without it.
+REQUIRED = ("rpm", "load", "lambda1", "lambda_target", "ect_c", "iat_c", "tps", "cll_trim_pct",
+            "accel_enrich", "inj_pw_ms", "lambda_status", "knock_count")
 
 
 @dataclass
@@ -46,6 +49,8 @@ class StreamDecoder:
         self.frames = frames
         self.trigger_id = trigger_id
         self.values: dict[str, float] = {}
+        self._seen: set[int] = set()       # frame ids received since the last trigger
+        self.incomplete_cycles = 0
 
     @classmethod
     def from_json(cls, path: str | Path) -> "StreamDecoder":
@@ -57,9 +62,17 @@ class StreamDecoder:
         sigs = self.frames.get(arb_id)
         if sigs is None:
             return None
-        for s in sigs:
-            self.values[s.name] = s.decode(data)
-        if arb_id != self.trigger_id or any(n not in self.values for n in REQUIRED):
+        decoded = {s.name: s.decode(data) for s in sigs}   # raises before committing anything
+        self.values.update(decoded)
+        self._seen.add(arb_id)
+        if arb_id != self.trigger_id:
+            return None
+        complete = self._seen >= set(self.frames)
+        self._seen = set()
+        if not complete:
+            # A frame missed this cycle: its values are stale. Emit nothing; the source's
+            # timeout then reports the link as down and the governor freezes.
+            self.incomplete_cycles += 1
             return None
         v = self.values
         kw = {k: v[k] for k in ("iat_c", "tps", "cll_trim_pct", "accel_enrich", "inj_pw_ms") if k in v}

@@ -70,3 +70,36 @@ def test_missing_required_signal_rejected():
 def test_short_frame_raises():
     with pytest.raises(ValueError):
         Signal("rpm", 6, length=2).decode(b"\x00" * 7)
+
+
+def test_stale_frame_blocks_sample():
+    """If a non-trigger frame misses a cycle, its old values must not be emitted as fresh."""
+    d = StreamDecoder.from_json(TEMPLATE)
+    fr = frames()
+    for k in (0x5F0, 0x5F1):
+        d.feed(k, fr[k], 0.0)
+    assert d.feed(0x5F2, fr[0x5F2], 0.0) is not None
+    d.feed(0x5F1, fr[0x5F1], 0.02)                            # 0x5F0 (rpm/load/lambda) missing
+    assert d.feed(0x5F2, fr[0x5F2], 0.02) is None
+    assert d.incomplete_cycles == 1
+    for k in (0x5F0, 0x5F1):
+        d.feed(k, fr[k], 0.04)
+    assert d.feed(0x5F2, fr[0x5F2], 0.04) is not None         # recovers when complete again
+
+
+def test_short_frame_commits_nothing():
+    d = StreamDecoder.from_json(TEMPLATE)
+    fr = frames(rpm=3000)
+    for k in (0x5F0, 0x5F1):
+        d.feed(k, fr[k], 0.0)
+    d.feed(0x5F2, fr[0x5F2], 0.0)
+    with pytest.raises(ValueError):
+        d.feed(0x5F0, frames(rpm=5000)[0x5F0][:5], 0.02)      # rpm decodable, lambda bytes missing
+    assert d.values["rpm"] == 3000
+
+
+def test_layout_without_safety_channels_rejected():
+    sigs = {0x100: [Signal("rpm", 0), Signal("load", 2), Signal("lambda1", 4), Signal("lambda_target", 6)],
+            0x101: [Signal("ect_c", 0)]}
+    with pytest.raises(ValueError, match="knock_count"):
+        StreamDecoder(sigs, 0x101)

@@ -64,3 +64,17 @@ def test_cold_engine_does_not_start_recovery_hold():
     f = warm_filter()
     assert not f.accept(steady(1.0, 1, ect_c=60.0)[0])
     assert f.accept(steady(1.02, 1)[0])
+
+
+def test_gap_in_data_is_not_steady():
+    f = warm_filter()
+    assert f.accept(steady(1.0, 1)[0])
+    jumped = steady(1.6, 1, rpm=5000.0, load=150.0)[0]       # 0.6 s gap, big jump
+    assert not f.accept(jumped)
+    assert not f.accept(steady(1.62, 1, rpm=5000.0, load=150.0)[0])  # recovery hold after gap
+
+
+def test_burst_of_same_timestamp_is_not_steady():
+    f = warm_filter()
+    assert f.accept(steady(1.0, 1)[0])
+    assert not f.accept(steady(1.0, 1, rpm=5000.0)[0])

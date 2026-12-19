@@ -37,9 +37,13 @@ class SafetyGovernor:
     def observe(self, s: Sample) -> None:
         """Call for every received sample. Sets a freeze on any hazard."""
         c = self.cfg
+        if self._last_rx is not None and s.t - self._last_rx > c.can_timeout_s:
+            self.freeze("CAN data gap")
         self._last_rx = s.t
         if self._last_knock is not None and s.knock_count > self._last_knock:
             self.freeze("knock detected")
+        elif self._last_knock is not None and s.knock_count < self._last_knock:
+            self.freeze("knock counter went backwards (ECU reset?)")
         self._last_knock = s.knock_count
         # Sensor warm-up at key-on is normal; only a drop out of "Operating" is a fault.
         if s.lambda_status == CAN_LAMBDA_OPERATING:
