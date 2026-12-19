@@ -74,7 +74,8 @@ def run(source: Iterable[Sample | None], engine: CorrectionEngine, governor: Saf
                                 p.old, d.value, status="attempt", t=now)
                 try:
                     ok = writer.write_cell(p.row, p.col, d.value)
-                    written = writer.read_cell(p.row, p.col) if ok else None
+                    # PCLink stores 32-bit floats (63.3 reads back as 63.3000009): round for compare, log and table
+                    written = round(writer.read_cell(p.row, p.col), 4) if ok else None
                 except Exception as e:  # any writer fault must stop further writes
                     ok, written = False, None
                     governor.freeze(f"write error: {e}")
