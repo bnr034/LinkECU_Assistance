@@ -1,0 +1,24 @@
+{
+  "_comment": "Template. Set up the SAME layout in PCLink: ECU Controls > CAN Setup > CAN 2 > User Defined, 1 Mbit/s. G4X sends values as displayed; set each channel's multiplier so the raw integer fits 16 bits, then mirror that here as scale = 1/multiplier and offset. VERIFY every channel name exists in your firmware's stream channel list before use.",
+  "trigger_id": "0x5F2",
+  "frames": {
+    "0x5F0": [
+      {"name": "rpm",            "start_byte": 0, "scale": 1.0},
+      {"name": "load",           "start_byte": 2, "scale": 0.1},
+      {"name": "lambda1",        "start_byte": 4, "scale": 0.001},
+      {"name": "lambda_target",  "start_byte": 6, "scale": 0.001}
+    ],
+    "0x5F1": [
+      {"name": "ect_c",          "start_byte": 0, "scale": 1.0, "offset": -50.0},
+      {"name": "iat_c",          "start_byte": 2, "scale": 1.0, "offset": -50.0},
+      {"name": "tps",            "start_byte": 4, "scale": 0.1},
+      {"name": "inj_pw_ms",      "start_byte": 6, "scale": 0.001}
+    ],
+    "0x5F2": [
+      {"name": "cll_trim_pct",   "start_byte": 0, "scale": 0.1, "signed": true},
+      {"name": "accel_enrich",   "start_byte": 2, "scale": 0.1},
+      {"name": "lambda_status",  "start_byte": 4, "length": 1},
+      {"name": "knock_count",    "start_byte": 6, "scale": 1.0}
+    ]
+  }
+}
