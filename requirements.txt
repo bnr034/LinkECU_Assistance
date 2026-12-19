@@ -1,0 +1,10 @@
+# Core (linkecu_assist) uses only the Python 3.10+ standard library. Everything below is OPTIONAL.
+
+# Live CAN input (--can). Also install your adapter's driver, e.g. PEAK PCAN-Basic for "pcan".
+python-can>=4.0
+# Spoken prompts (Windows SAPI5). Without it prompts are printed.
+pyttsx3>=2.90
+# Pause hotkey / USB button that sends a keystroke. Without it there is no hotkey.
+keyboard>=0.13
+# Reserved for the PCLink UI writer (disabled until the Windows probe is done).
+pywinauto>=0.6
