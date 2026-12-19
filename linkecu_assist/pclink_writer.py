@@ -126,6 +126,20 @@ class PCLinkTableWriter:
 
 
 # ---- Windows backends (lazy imports; only on the tuning PC) -------------------------
+def make_dpi_aware() -> None:
+    """Use real pixels for window rects and cursor positions.
+
+    Without this, on a scaled display (the tuning PC runs 150%) Windows reports scaled sizes
+    and SetCursorPos clicks at the wrong place. Must run before any window/cursor call.
+    """
+    import ctypes
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)      # per-monitor aware (Win 8.1+)
+    except (AttributeError, OSError):
+        ctypes.windll.user32.SetProcessDPIAware()
+    # SetProcessDpiAwareness returns E_ACCESSDENIED if awareness was already set: that's fine.
+
+
 class WinClipboard:
     def __init__(self) -> None:
         import win32clipboard  # pywin32
@@ -174,6 +188,7 @@ class WinMenu:
 
     def __post_init__(self) -> None:
         import ctypes
+        make_dpi_aware()
         import win32gui  # pywin32
         self._u = ctypes.windll.user32
         self._g = win32gui
